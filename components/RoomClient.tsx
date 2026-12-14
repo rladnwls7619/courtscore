@@ -124,6 +124,18 @@ export default function RoomClient({ code }: { code: string }) {
         if (res.state) applyState(res.state);
         primeAudio();
       } else {
+        // 방에 남은 기기가 없어도, 이 폰에 저장된 점수판이 있으면 그대로 이어 쓴다
+        // (점수판에서 홈으로 나갔다가 다시 들어올 때 경기가 사라지지 않게)
+        const snap = loadSnapshot(code);
+        if (res.reason === 'no_host' && snap && snap.code === code.toUpperCase()) {
+          saveCredential(c);
+          activeKeyRef.current = `${c.code}|${c.password}`;
+          setCred(c);
+          stateRef.current = snap;
+          setState(snap);
+          primeAudio();
+          return;
+        }
         void link.leave();
         linkRef.current = null;
         setJoinError(ERR[res.reason] ?? '입장하지 못했습니다.');
