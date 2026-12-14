@@ -358,7 +358,7 @@ export default function CameraView({
       setDetectOn(false);
       return;
     }
-    if (mode !== 'on') {
+    if (mode !== 'on' && mode !== 'demo') {
       const ok = await openCamera();
       if (!ok) return;
     }
