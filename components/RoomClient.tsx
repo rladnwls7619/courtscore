@@ -469,7 +469,7 @@ export default function RoomClient({ code }: { code: string }) {
           </section>
 
           {/* 점수판 */}
-          <section className="grid grid-cols-2 gap-2.5">
+          <section className="grid min-h-0 flex-1 grid-cols-2 gap-2.5">
             {([0, 1] as const).map((i) => (
               <ScoreCard
                 key={i}

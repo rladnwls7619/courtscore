@@ -28,7 +28,7 @@ export default function ScoreCard({
 
   return (
     <div
-      className={`card relative flex flex-col overflow-hidden px-2.5 pb-2.5 pt-2.5 transition ${flash ? 'flash-ring' : ''}`}
+      className={`card relative flex h-full flex-col overflow-hidden px-2.5 pb-2.5 pt-2.5 transition ${flash ? 'flash-ring' : ''}`}
       style={{ borderColor: withAlpha(t.color, '66') }}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px]" style={{ background: accent }} />
@@ -39,7 +39,7 @@ export default function ScoreCard({
         </span>
       </div>
 
-      <div className="score-font flex items-baseline justify-center py-1.5 text-[64px] leading-none">
+      <div className="score-font flex flex-1 items-center justify-center py-1.5 text-[64px] leading-none">
         {state.score[team]}
       </div>
 
