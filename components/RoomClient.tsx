@@ -61,6 +61,8 @@ export default function RoomClient({ code }: { code: string }) {
   const [linkGen, setLinkGen] = useState(0);
   const [copied, setCopied] = useState(false);
   const activeKeyRef = useRef<string | null>(null);
+  // 역할(role)만 바꿀 때는 연결을 끊었다 다시 붙지 않도록 신원 키로만 의존한다
+  const credKey = cred ? `${cred.code}|${cred.password}` : '';
 
   const stateRef = useRef<RoomState | null>(null);
   const linkRef = useRef<RoomLink | null>(null);
@@ -171,14 +173,14 @@ export default function RoomClient({ code }: { code: string }) {
       void link.leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, cred, code, applyState, linkGen]);
+  }, [hydrated, credKey, code, applyState, linkGen]);
 
   /* ---------- 연결이 끊기면 잠시 뒤 스스로 다시 붙는다 ---------- */
   useEffect(() => {
-    if (status !== 'offline' || !cred) return;
+    if (status !== 'offline' || !credKey) return;
     const t = setTimeout(() => setLinkGen((g) => g + 1), 4000);
     return () => clearTimeout(t);
-  }, [status, cred]);
+  }, [status, credKey]);
 
   /* ---------- 로비(최근 방 목록)에 이 방 알리기 ---------- */
   useEffect(() => {
@@ -190,7 +192,7 @@ export default function RoomClient({ code }: { code: string }) {
       void lobby.leave();
       lobbyRef.current = null;
     };
-  }, [hydrated, cred]);
+  }, [hydrated, credKey]);
 
   useEffect(() => {
     const st = state;
