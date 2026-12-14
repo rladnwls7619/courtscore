@@ -1,11 +1,13 @@
 'use client';
 
-export type Roi = { x: number; y: number; w: number; h: number }; // 0~1 정규화
+export type Roi = { x: number; y: number; w: number; h: number }; // 0~1 정규화 (화면에 보이는 영상 기준)
 
 export type DetectorConfig = {
   sensitivity: number; // 0.1 ~ 1 (클수록 예민)
   cooldownMs: number;
   roi: Roi;
+  /** 영상이 보이는 영역의 가로/세로 비율 — object-fit: cover 로 잘리는 부분을 보정한다 */
+  aspect: number;
 };
 
 export type DetectInfo = { ratio: number; at: number };
@@ -61,11 +63,33 @@ export class MotionDetector {
     this.hot = 0;
   }
 
+  /** 화면에 보이는 것과 같은 프레임을 160x120 으로 그린다 (cover 잘림 보정) */
+  private drawCover(src: CanvasImageSource) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const srcW =
+      (src as HTMLVideoElement).videoWidth || (src as HTMLCanvasElement).width || (src as ImageBitmap).width;
+    const srcH =
+      (src as HTMLVideoElement).videoHeight || (src as HTMLCanvasElement).height || (src as ImageBitmap).height;
+    if (!srcW || !srcH) return;
+    const srcAR = srcW / srcH;
+    const dstAR = this.config.aspect > 0 ? this.config.aspect : W / H;
+    if (srcAR > dstAR) {
+      const w = srcH * dstAR;
+      const x = (srcW - w) / 2;
+      ctx.drawImage(src, x, 0, w, srcH, 0, 0, W, H);
+    } else {
+      const h = srcW / dstAR;
+      const y = (srcH - h) / 2;
+      ctx.drawImage(src, 0, y, srcW, h, 0, 0, W, H);
+    }
+  }
+
   private step(src: CanvasImageSource, t: number) {
     const ctx = this.ctx;
     if (!ctx) return;
     try {
-      ctx.drawImage(src, 0, 0, W, H);
+      this.drawCover(src);
     } catch {
       return;
     }
@@ -108,8 +132,8 @@ export class DemoScene {
   private t0 = performance.now();
   constructor() {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 640;
-    this.canvas.height = 480;
+    this.canvas.width = 600;
+    this.canvas.height = 800;
     this.ctx = this.canvas.getContext('2d');
   }
   start() {
@@ -119,30 +143,38 @@ export class DemoScene {
       if (!c) return;
       const t = (performance.now() - this.t0) / 1000;
       c.fillStyle = '#0B1220';
-      c.fillRect(0, 0, 640, 480);
-      // 코트 배경
+      c.fillRect(0, 0, 600, 800);
       c.strokeStyle = 'rgba(148,163,184,0.35)';
       c.lineWidth = 4;
-      c.strokeRect(40, 40, 560, 400);
-      // 골대
+      c.strokeRect(40, 60, 520, 680);
+      // 백보드
+      c.fillStyle = 'rgba(226,232,240,0.12)';
+      c.fillRect(210, 120, 180, 90);
+      c.strokeRect(210, 120, 180, 90);
+      // 림
       c.strokeStyle = '#F97316';
-      c.lineWidth = 10;
+      c.lineWidth = 12;
       c.beginPath();
-      c.ellipse(320, 215, 120, 30, 0, 0, Math.PI * 2);
+      c.ellipse(300, 400, 105, 28, 0, 0, Math.PI * 2);
       c.stroke();
-      // 공: 2.5초마다 림을 통과
+      // 공: 3초마다 림을 통과
       const cycle = t % 3;
-      if (cycle < 1.2) {
-        const p = cycle / 1.2;
-        const y = 40 + p * 300;
+      if (cycle < 1.3) {
+        const p = cycle / 1.3;
+        const y = 260 + p * 300;
         c.fillStyle = '#FBBF24';
         c.beginPath();
-        c.arc(320 + Math.sin(p * 6) * 4, y, 46, 0, Math.PI * 2);
+        c.arc(300 + Math.sin(p * 7) * 6, y, 46, 0, Math.PI * 2);
         c.fill();
+        c.strokeStyle = 'rgba(120,53,15,0.9)';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(300 + Math.sin(p * 7) * 6, y, 46, 0, Math.PI * 2);
+        c.stroke();
       }
-      // 노이즈(조명 깜빡임)
-      c.fillStyle = `rgba(255,255,255,${0.01 + 0.01 * Math.sin(t * 9)})`;
-      c.fillRect(0, 0, 640, 480);
+      // 조명 깜빡임(약한 노이즈)
+      c.fillStyle = `rgba(255,255,255,${0.008 + 0.008 * Math.sin(t * 7)})`;
+      c.fillRect(0, 0, 600, 800);
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);

@@ -31,6 +31,7 @@ export default function CameraView({
   const [size, setSize] = useState(0.4);
   const [cooldown, setCooldown] = useState(3000);
   const [roi, setRoi] = useState<Roi>({ x: 0.3, y: 0.3, w: 0.4, h: 0.3 });
+  const [aspect, setAspect] = useState(0.75);
   const [hits, setHits] = useState(0);
   const [burst, setBurst] = useState(0);
 
@@ -82,7 +83,7 @@ export default function CameraView({
         setBurst(Date.now());
         onAutoScore(team, points);
       },
-      { sensitivity, cooldownMs: cooldown, roi }
+      { sensitivity, cooldownMs: cooldown, roi, aspect }
     );
     detectorRef.current = det;
     return () => det.stop();
@@ -90,8 +91,22 @@ export default function CameraView({
   }, []);
 
   useEffect(() => {
-    detectorRef.current?.update({ sensitivity, cooldownMs: cooldown, roi });
-  }, [sensitivity, cooldown, roi]);
+    detectorRef.current?.update({ sensitivity, cooldownMs: cooldown, roi, aspect });
+  }, [sensitivity, cooldown, roi, aspect]);
+
+  // 화면에 보이는 영역의 비율을 재서 감지 좌표와 맞춘다
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setAspect(r.width / r.height);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const det = detectorRef.current;
@@ -160,7 +175,7 @@ export default function CameraView({
     <div className="flex flex-col gap-2.5">
       <div
         ref={wrapRef}
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-black"
+        className="relative h-[46vh] max-h-[540px] min-h-[250px] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-black"
       >
         {demo ? (
           <div ref={holderRef} className="absolute inset-0" />

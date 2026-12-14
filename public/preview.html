@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>화면 미리보기 (390 · 430)</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: #04070d;
+        color: #94a3b8;
+        font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      .device { display: flex; flex-direction: column; gap: 8px; }
+      .label { font-size: 12px; letter-spacing: 0.02em; }
+      .frame {
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 34px;
+        padding: 10px;
+        background: #0b1220;
+        box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.9);
+      }
+      iframe { border: 0; border-radius: 26px; background: #070d18; display: block; }
+    </style>
+  </head>
+  <body>
+    <div class="device">
+      <div class="label">iPhone 390 × 844</div>
+      <div class="frame"><iframe id="a" width="390" height="844"></iframe></div>
+    </div>
+    <div class="device">
+      <div class="label">iPhone Pro Max 430 × 932</div>
+      <div class="frame"><iframe id="b" width="430" height="932"></iframe></div>
+    </div>
+    <script>
+      const target = new URLSearchParams(location.search).get('u') || '/';
+      document.getElementById('a').src = target;
+      document.getElementById('b').src = target;
+    </script>
+  </body>
+</html>
