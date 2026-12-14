@@ -28,6 +28,7 @@ import {
   periodText,
   phaseLabel,
   remainingOf,
+  resetTimer,
   startBreak,
   startTimer,
   undoLast,
@@ -238,7 +239,8 @@ export default function RoomClient({ code }: { code: string }) {
       const cur = stateRef.current;
       const c = cred;
       if (!cur || !c) return;
-      if (c.role !== 'control') return;
+      // 컨트롤러와 카메라 모드 모두 전광판에서 바로 점수·시간을 고칠 수 있다 (벤치/관전만 읽기 전용)
+      if (c.role !== 'control' && c.role !== 'camera') return;
       const next = fn(cur);
       if (!next || next === cur) return;
       next.by = c.label;
@@ -301,7 +303,7 @@ export default function RoomClient({ code }: { code: string }) {
 
   const remaining = state ? remainingOf(state, now) : 0;
   const sport = state ? sportOf(state.sport) : null;
-  const canEdit = cred?.role === 'control';
+  const canEdit = cred?.role === 'control' || cred?.role === 'camera';
   const others = peers.filter((p) => p.role !== 'bench').length;
 
   const peersText = useMemo(() => {
@@ -523,52 +525,70 @@ export default function RoomClient({ code }: { code: string }) {
             ))}
           </section>
 
-          {/* 조작 */}
+          {/* 조작 — 컨트롤러·카메라 모드 모두 여기서 점수와 시간을 바로 고칩니다 */}
           {canEdit ? (
-            <section className="card px-3 py-3">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => commit((s) => (s.timer.running ? pauseTimer(s, cred.label) : startTimer(s, cred.label)))}
-                  disabled={!state.timer.useTimer}
-                  className="tap flex h-[52px] items-center justify-center gap-1.5 rounded-xl text-[14px] font-extrabold disabled:opacity-30"
-                  style={{ background: state.timer.running ? '#fbbf24' : def.accent, color: '#1a0f00' }}
-                >
-                  {state.timer.running ? '❚❚ 일시정지' : '▶ 시작'}
-                </button>
-                <div className="grid grid-cols-2 gap-1.5">
+            <section className="card px-3 py-2.5">
+              {cred.role === 'camera' && (
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-[10px] leading-snug text-[var(--muted)]">
+                    📷 카메라 모드 — 자동 감지와 함께 점수·시간을 바로 고칠 수 있어요
+                  </p>
                   <button
-                    onClick={() => commit((s) => adjustTimer(s, -60000, cred.label))}
-                    disabled={!state.timer.useTimer}
-                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold disabled:opacity-30"
+                    onClick={() => void switchRole('control')}
+                    className="tap shrink-0 rounded-lg border border-[var(--line)] bg-white/5 px-2 py-1.5 text-[10px] font-bold"
                   >
-                    −1분
-                  </button>
-                  <button
-                    onClick={() => commit((s) => adjustTimer(s, 60000, cred.label))}
-                    disabled={!state.timer.useTimer}
-                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold disabled:opacity-30"
-                  >
-                    +1분
+                    컨트롤러로
                   </button>
                 </div>
+              )}
+              <button
+                onClick={() => commit((s) => (s.timer.running ? pauseTimer(s, cred.label) : startTimer(s, cred.label)))}
+                disabled={!state.timer.useTimer}
+                className="tap flex h-[46px] w-full items-center justify-center gap-1.5 rounded-xl text-[14px] font-extrabold disabled:opacity-30"
+                style={{ background: state.timer.running ? '#fbbf24' : def.accent, color: '#1a0f00' }}
+              >
+                {state.timer.running ? '❚❚ 일시정지' : '▶ 시작'}
+              </button>
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                <button
+                  onClick={() => commit((s) => adjustTimer(s, -60000, cred.label))}
+                  disabled={!state.timer.useTimer}
+                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold disabled:opacity-30"
+                >
+                  −1분
+                </button>
+                <button
+                  onClick={() => commit((s) => resetTimer(s, cred.label))}
+                  disabled={!state.timer.useTimer}
+                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold disabled:opacity-30"
+                >
+                  ⟲ 리셋
+                </button>
+                <button
+                  onClick={() => commit((s) => adjustTimer(s, 60000, cred.label))}
+                  disabled={!state.timer.useTimer}
+                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold disabled:opacity-30"
+                >
+                  +1분
+                </button>
               </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
                 <button
                   onClick={() => commit((s) => nextPeriod(s, cred.label))}
-                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold"
+                  className="tap h-10 rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
                 >
                   다음 {isSet ? '세트' : '쿼터'}
                 </button>
                 <button
                   onClick={() => commit((s) => startBreak(s, cred.label))}
-                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold"
+                  className="tap h-10 rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
                 >
                   휴식
                 </button>
                 <button
                   onClick={() => commit((s) => undoLast(s, cred.label))}
                   disabled={!state.undo}
-                  className="tap h-11 rounded-xl border border-[#ef4444]/40 bg-[#ef4444]/10 text-[12px] font-bold text-[#fca5a5] disabled:opacity-30"
+                  className="tap h-10 rounded-xl border border-[#ef4444]/40 bg-[#ef4444]/10 text-[11px] font-bold text-[#fca5a5] disabled:opacity-30"
                 >
                   ↩ 되돌리기
                 </button>
@@ -580,23 +600,11 @@ export default function RoomClient({ code }: { code: string }) {
                     await switchRole('camera');
                     setView('camera');
                   }}
-                  className="tap mt-2 h-11 w-full rounded-xl border border-[var(--dashed,#334155)] bg-white/[0.03] text-[12px] font-bold text-[var(--muted)]"
+                  className="tap mt-1.5 h-10 w-full rounded-xl border border-[var(--dashed,#334155)] bg-white/[0.03] text-[11px] font-bold text-[var(--muted)]"
                 >
                   📷 이 폰을 카메라로 쓰기
                 </button>
               )}
-            </section>
-          ) : cred.role === 'camera' ? (
-            <section className="card flex items-center justify-between px-3.5 py-3">
-              <p className="text-[11px] leading-relaxed text-[var(--muted)]">
-                카메라 모드 — 이 폰은 골대를 비춰 자동으로 점수를 올립니다.
-              </p>
-              <button
-                onClick={() => void switchRole('control')}
-                className="tap shrink-0 rounded-lg border border-[var(--line)] bg-white/5 px-2.5 py-2 text-[11px] font-bold"
-              >
-                컨트롤러로
-              </button>
             </section>
           ) : (
             <section className="card flex items-center justify-between px-3.5 py-3">
