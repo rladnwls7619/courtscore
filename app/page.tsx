@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LobbyLink, type LobbyEntry, supabaseReady } from '@/lib/net';
 import { sportOf } from '@/lib/sports';
 import { recentRooms } from '@/lib/storage';
@@ -10,7 +9,6 @@ import type { RoomState } from '@/lib/types';
 import InstallTip from '@/components/InstallTip';
 
 export default function HomePage() {
-  const router = useRouter();
   const [rooms, setRooms] = useState<LobbyEntry[]>([]);
   const [recents, setRecents] = useState<RoomState[]>([]);
   const [joined, setJoined] = useState(false);
@@ -39,7 +37,8 @@ export default function HomePage() {
   const goJoin = (c: string) => {
     const clean = c.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean.length < 4) return;
-    router.push(`/room/${clean}`);
+    // 방 화면은 실제 이동(새 문서)으로 연다 — 폰 브라우저에서 가장 확실하다
+    window.location.assign(`/room/${clean}`);
   };
 
   return (
