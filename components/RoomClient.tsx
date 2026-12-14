@@ -573,7 +573,11 @@ export default function RoomClient({ code }: { code: string }) {
               </div>
               {cred.role === 'control' && def.camera && (
                 <button
-                  onClick={() => setView('camera')}
+                  onClick={async () => {
+                    // 역할을 카메라로 바꾸고 바로 카메라 화면을 연다
+                    await switchRole('camera');
+                    setView('camera');
+                  }}
                   className="tap mt-2 h-11 w-full rounded-xl border border-[var(--dashed,#334155)] bg-white/[0.03] text-[12px] font-bold text-[var(--muted)]"
                 >
                   📷 이 폰을 카메라로 쓰기
