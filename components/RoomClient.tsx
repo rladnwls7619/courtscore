@@ -59,6 +59,7 @@ export default function RoomClient({ code }: { code: string }) {
   const [view, setView] = useState<'board' | 'camera'>('board');
   const [showHelp, setShowHelp] = useState(false);
   const [linkGen, setLinkGen] = useState(0);
+  const [copied, setCopied] = useState(false);
   const activeKeyRef = useRef<string | null>(null);
 
   const stateRef = useRef<RoomState | null>(null);
@@ -382,6 +383,17 @@ export default function RoomClient({ code }: { code: string }) {
             </button>
           ))}
           <div className="mt-1 border-t border-[var(--line)] pt-1">
+            <button
+              onClick={() => {
+                const url = `${window.location.origin}/room/${state.code}`;
+                void navigator.clipboard?.writeText(url).catch(() => undefined);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              }}
+              className="tap w-full rounded-lg px-2 py-2 text-left text-[12px] font-semibold"
+            >
+              {copied ? '✅ 링크 복사됨' : '🔗 초대 링크 복사'}
+            </button>
             <button onClick={() => setShowHelp((v) => !v)} className="tap w-full rounded-lg px-2 py-2 text-left text-[12px] font-semibold">
               ❓ 사용법 {showHelp ? '닫기' : '보기'}
             </button>
