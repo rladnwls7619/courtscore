@@ -1,0 +1,529 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import ScoreCard from './ScoreCard';
+import CameraView from './CameraView';
+import JoinGate from './JoinGate';
+import { LobbyLink, RoomLink, type Peer } from '@/lib/net';
+import { sportOf } from '@/lib/sports';
+import type { Credential } from '@/lib/storage';
+import {
+  clearCredential,
+  deviceLabel,
+  loadCredential,
+  loadSnapshot,
+  saveCredential,
+  saveSnapshot,
+} from '@/lib/storage';
+import {
+  adjustTimer,
+  applyFoul,
+  applyScore,
+  applyTimeout,
+  formatClock,
+  nextPeriod,
+  pauseTimer,
+  periodText,
+  phaseLabel,
+  remainingOf,
+  startBreak,
+  startTimer,
+  undoLast,
+} from '@/lib/game';
+import type { Role, RoomState } from '@/lib/types';
+import { playBuzzer, playScore, playTap, primeAudio } from '@/lib/sound';
+import { keepAwakeWhileVisible } from '@/lib/wakelock';
+
+const ERR: Record<string, string> = {
+  wrong_password: '비밀번호가 맞지 않습니다. 방 만든 사람에게 다시 확인해 주세요.',
+  no_host: '지금 이 방에 접속한 기기가 없어요. 방을 만든 폰(전광판)이 켜져 있어야 입장할 수 있습니다.',
+  no_room: '그런 방을 찾을 수 없습니다.',
+  offline: '실시간 연결이 준비되지 않았습니다.',
+};
+
+export default function RoomClient({ code }: { code: string }) {
+  const router = useRouter();
+  const [hydrated, setHydrated] = useState(false);
+  const [cred, setCred] = useState<Credential | null>(null);
+  const [state, setState] = useState<RoomState | null>(null);
+  const [peers, setPeers] = useState<Peer[]>([]);
+  const [status, setStatus] = useState<'idle' | 'connecting' | 'live' | 'offline'>('idle');
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [sound, setSound] = useState(true);
+  const [flash, setFlash] = useState<[boolean, boolean]>([false, false]);
+  const [menu, setMenu] = useState(false);
+  const [view, setView] = useState<'board' | 'camera'>('board');
+  const [showHelp, setShowHelp] = useState(false);
+
+  const stateRef = useRef<RoomState | null>(null);
+  const linkRef = useRef<RoomLink | null>(null);
+  const lobbyRef = useRef<LobbyLink | null>(null);
+  const soundRef = useRef(true);
+  const buzzerRef = useRef('');
+  const flashTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  soundRef.current = sound;
+
+  const applyState = useCallback((next: RoomState) => {
+    const cur = stateRef.current;
+    if (cur && (next.rev < cur.rev || (next.rev === cur.rev && next.updatedAt < cur.updatedAt))) return;
+    const prevScore: [number, number] = cur ? [...cur.score] : [0, 0];
+    stateRef.current = next;
+    setState(next);
+    saveSnapshot(next);
+
+    const nextFlash: [boolean, boolean] = [
+      next.score[0] !== prevScore[0],
+      next.score[1] !== prevScore[1],
+    ];
+    if (nextFlash[0] || nextFlash[1]) {
+      setFlash(nextFlash);
+      flashTimers.current.forEach(clearTimeout);
+      flashTimers.current.push(setTimeout(() => setFlash([false, false]), 700));
+    }
+    if (cur && next.lastEvent && next.lastEvent.points > 0 && soundRef.current) playScore();
+  }, []);
+
+  /* ---------- 처음 마운트: 저장된 입장 정보/상태 복구 ---------- */
+  useEffect(() => {
+    const c = loadCredential(code);
+    const snap = loadSnapshot(code);
+    if (snap && snap.code === code.toUpperCase()) {
+      stateRef.current = snap;
+      setState(snap);
+    }
+    if (c) setCred(c);
+    setHydrated(true);
+  }, [code]);
+
+  const handleJoin = useCallback(
+    async (password: string, role: Role, label: string) => {
+      setBusy(true);
+      setJoinError(null);
+      const c: Credential = { code, password, role, label: label || deviceLabel(), host: false };
+      const link = new RoomLink(code, {
+        onState: applyState,
+        onPeers: setPeers,
+        onDenied: () => undefined,
+        onStatus: setStatus,
+      });
+      linkRef.current = link;
+      const res = await link.connect(c.password, c.role, c.label);
+      setBusy(false);
+      if (res.ok) {
+        saveCredential(c);
+        setCred(c);
+        if (res.state) applyState(res.state);
+        primeAudio();
+      } else {
+        void link.leave();
+        linkRef.current = null;
+        setJoinError(ERR[res.reason] ?? '입장하지 못했습니다.');
+      }
+    },
+    [applyState, code]
+  );
+
+  /* ---------- 이미 들어와 있던 방이면 조용히 재연결 ---------- */
+  useEffect(() => {
+    if (!hydrated || !cred || linkRef.current) return;
+    const link = new RoomLink(code, {
+      onState: applyState,
+      onPeers: setPeers,
+      onDenied: () => undefined,
+      onStatus: setStatus,
+    });
+    linkRef.current = link;
+    void link.connect(cred.password, cred.role, cred.label).then((res) => {
+      if (!res.ok && !stateRef.current) {
+        setJoinError(ERR[res.reason] ?? '다시 연결하지 못했습니다.');
+      }
+      if (res.ok && res.state) applyState(res.state);
+    });
+  }, [hydrated, cred, code, applyState]);
+
+  /* ---------- 로비(최근 방 목록)에 이 방 알리기 ---------- */
+  useEffect(() => {
+    if (!hydrated || !cred) return;
+    const lobby = new LobbyLink(() => undefined);
+    lobby.connect();
+    lobbyRef.current = lobby;
+    return () => {
+      void lobby.leave();
+      lobbyRef.current = null;
+    };
+  }, [hydrated, cred]);
+
+  useEffect(() => {
+    const st = state;
+    const lobby = lobbyRef.current;
+    if (!st || !lobby) return;
+    const t = setTimeout(() => {
+      void lobby.publish({
+        code: st.code,
+        name: st.name,
+        sport: st.sport,
+        rev: st.rev,
+        at: Date.now(),
+      });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  /* ---------- 화면 꺼짐 방지 + 시계 ---------- */
+  useEffect(() => {
+    const stop = keepAwakeWhileVisible();
+    return () => stop();
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  /* ---------- 타이머 종료 부저 ---------- */
+  useEffect(() => {
+    const st = stateRef.current;
+    if (!st || !st.timer.useTimer) return;
+    const remaining = remainingOf(st, now);
+    const key = `${st.code}:${st.period}:${st.phase}:${st.timer.endsAt ?? 0}`;
+    if (st.timer.running && remaining <= 0 && buzzerRef.current !== key) {
+      buzzerRef.current = key;
+      if (soundRef.current) playBuzzer();
+    }
+  }, [now]);
+
+  const commit = useCallback(
+    (fn: (s: RoomState) => RoomState) => {
+      const cur = stateRef.current;
+      const c = cred;
+      if (!cur || !c) return;
+      if (c.role !== 'control') return;
+      const next = fn(cur);
+      if (!next || next === cur) return;
+      next.by = c.label;
+      applyState(next);
+      linkRef.current?.publish(next);
+      if (next.lastEvent && next.lastEvent.points > 0) playScore();
+      else playTap();
+    },
+    [applyState, cred]
+  );
+
+  const onAutoScore = useCallback(
+    (team: 0 | 1, points: number) => {
+      const cur = stateRef.current;
+      const c = cred;
+      if (!cur || !c || c.role !== 'camera') return;
+      const next = applyScore(cur, team, points, c.label);
+      next.by = c.label;
+      applyState(next);
+      linkRef.current?.publish(next);
+    },
+    [applyState, cred]
+  );
+
+  const switchRole = useCallback(
+    async (role: Role) => {
+      if (!cred) return;
+      const next = { ...cred, role };
+      saveCredential(next);
+      setCred(next);
+      await linkRef.current?.setRole(role, cred.label);
+      setMenu(false);
+      if (role !== 'camera') setView('board');
+    },
+    [cred]
+  );
+
+  const leave = useCallback(async () => {
+    await linkRef.current?.leave();
+    await lobbyRef.current?.leave();
+    clearCredential(code);
+    router.push('/');
+  }, [code, router]);
+
+  const remaining = state ? remainingOf(state, now) : 0;
+  const sport = state ? sportOf(state.sport) : null;
+  const canEdit = cred?.role === 'control';
+  const others = peers.filter((p) => p.role !== 'bench').length;
+
+  const peersText = useMemo(() => {
+    if (status === 'live') return `${peers.length}대 연결`;
+    if (status === 'connecting') return '연결 중…';
+    return '연결 끊김';
+  }, [peers.length, status]);
+
+  if (!hydrated) {
+    return <div className="grid min-h-dvh place-items-center text-[12px] text-[var(--muted)]">불러오는 중…</div>;
+  }
+
+  if (!cred) {
+    return <JoinGate code={code} busy={busy} error={joinError} onSubmit={handleJoin} />;
+  }
+
+  if (!state) {
+    return (
+      <main className="safe-x safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-[480px] flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="text-3xl">📡</div>
+        <p className="text-[14px] font-bold">{joinError ? '방에 연결하지 못했어요' : '전광판을 불러오는 중…'}</p>
+        {joinError && <p className="text-[12px] leading-relaxed text-[var(--muted)]">{joinError}</p>}
+        <div className="mt-2 flex gap-2">
+          <Link href="/" className="tap rounded-xl border border-[var(--line)] bg-white/5 px-4 py-2.5 text-[12px] font-semibold">
+            홈으로
+          </Link>
+          <button
+            onClick={() => {
+              setJoinError(null);
+              setCred(null);
+            }}
+            className="tap rounded-xl bg-[#f97316] px-4 py-2.5 text-[12px] font-bold text-[#1a0f00]"
+          >
+            비밀번호 다시 입력
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  const def = sportOf(state.sport);
+  const isSet = state.config.setSport;
+  const showCamera = cred.role === 'camera' && view === 'camera';
+
+  return (
+    <main className="safe-x safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-[520px] flex-col gap-2.5 px-3 pb-4 pt-2">
+      {/* 헤더 */}
+      <header className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[13px]">{def.emoji}</span>
+            <h1 className="truncate text-[14px] font-extrabold">{state.name}</h1>
+            <span className="score-font pill shrink-0 px-1.5 py-0.5 text-[10px] tracking-[0.15em]">{state.code}</span>
+          </div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--muted)]">
+            <span
+              className={`inline-block h-1.5 w-1.5 rounded-full ${status === 'live' ? 'bg-[#34d399] live-dot' : status === 'connecting' ? 'bg-[#fbbf24]' : 'bg-[#ef4444]'}`}
+            />
+            {peersText}
+            {others > 0 && <span>· 조작 {others}대</span>}
+            <span>· {cred.role === 'control' ? '컨트롤러' : cred.role === 'camera' ? '카메라' : '관전'}</span>
+          </div>
+        </div>
+        <button
+          onClick={() => {
+            primeAudio();
+            setSound((v) => !v);
+          }}
+          className="tap grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-white/5 text-[14px]"
+          aria-label="소리"
+        >
+          {sound ? '🔊' : '🔇'}
+        </button>
+        <button
+          onClick={() => setMenu((v) => !v)}
+          className="tap grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-white/5 text-[14px]"
+          aria-label="메뉴"
+        >
+          ⋯
+        </button>
+      </header>
+
+      {menu && (
+        <div className="card p-2">
+          <p className="px-1 pb-1 text-[10px] font-semibold text-[var(--muted)]">이 폰의 역할 바꾸기</p>
+          {(
+            [
+              ['control', '🎛️ 전광판 / 컨트롤러'],
+              ['camera', '📷 카메라 자동 감지'],
+              ['bench', '🪑 벤치 / 관전'],
+            ] as Array<[Role, string]>
+          ).map(([r, label]) => (
+            <button
+              key={r}
+              onClick={() => void switchRole(r)}
+              className="tap flex w-full items-center justify-between rounded-lg px-2 py-2 text-[12px] font-semibold"
+              style={{ background: cred.role === r ? 'rgba(249,115,22,0.14)' : 'transparent' }}
+            >
+              {label}
+              {cred.role === r && <span className="text-[10px] text-[#f97316]">사용 중</span>}
+            </button>
+          ))}
+          <div className="mt-1 border-t border-[var(--line)] pt-1">
+            <button onClick={() => setShowHelp((v) => !v)} className="tap w-full rounded-lg px-2 py-2 text-left text-[12px] font-semibold">
+              ❓ 사용법 {showHelp ? '닫기' : '보기'}
+            </button>
+            <button onClick={() => void leave()} className="tap w-full rounded-lg px-2 py-2 text-left text-[12px] font-semibold text-[#fca5a5]">
+              🚪 방 나가기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showHelp && (
+        <div className="card px-3.5 py-3 text-[11px] leading-relaxed text-[var(--muted)]">
+          <p className="font-bold text-[var(--ink)]">이렇게 쓰면 됩니다</p>
+          <p className="mt-1">
+            한 폰을 ‘컨트롤러’로 두고 점수·타이머를 누르세요. 다른 폰은 ‘벤치/관전’으로 두면 큰 전광판이 됩니다.
+            농구는 ‘카메라 자동 감지’ 폰을 골대 뒤에 세우면 골이 들어갈 때 자동으로 점수가 올라갑니다.
+          </p>
+          <p className="mt-1">모든 폰에서 같은 방 코드·비밀번호로 입장하면 1초 안에 서로 맞춰집니다.</p>
+        </div>
+      )}
+
+      {showCamera ? (
+        <>
+          <CameraView
+            state={state}
+            onAutoScore={onAutoScore}
+            onUndo={() => {
+              const cur = stateRef.current;
+              const c = cred;
+              if (!cur || !c) return;
+              const next = undoLast(cur, c.label);
+              applyState(next);
+              linkRef.current?.publish(next);
+            }}
+          />
+          <button
+            onClick={() => setView('board')}
+            className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold"
+          >
+            전광판으로 돌아가기
+          </button>
+        </>
+      ) : (
+        <>
+          {/* 시계 */}
+          <section className="card flex items-center justify-between px-3.5 py-2.5">
+            <div className="flex flex-col">
+              <span className="text-[10px] font-semibold text-[var(--muted)]">{def.short}</span>
+              <span className="text-[15px] font-extrabold">{periodText(state)}</span>
+            </div>
+            <div className="flex flex-col items-center">
+              <span
+                className={`score-font text-[38px] leading-none ${state.phase === 'break' ? 'text-[#fbbf24]' : state.phase === 'ended' ? 'text-[#f87171]' : ''}`}
+              >
+                {state.timer.useTimer ? formatClock(remaining) : '—:—'}
+              </span>
+              <span className="mt-0.5 text-[10px] font-semibold" style={{ color: def.accent }}>
+                {phaseLabel(state)}
+              </span>
+            </div>
+            <div className="flex flex-col items-end">
+              <span className="text-[10px] font-semibold text-[var(--muted)]">{isSet ? '세트' : '누적'}</span>
+              <span className="score-font text-[15px] font-extrabold">
+                {isSet ? `${state.sets[0]} : ${state.sets[1]}` : `${state.score[0] + state.score[1]}점`}
+              </span>
+            </div>
+          </section>
+
+          {/* 점수판 */}
+          <section className="grid grid-cols-2 gap-2.5">
+            {([0, 1] as const).map((i) => (
+              <ScoreCard
+                key={i}
+                state={state}
+                team={i}
+                editable={canEdit}
+                flash={flash[i]}
+                onScore={(d) => commit((s) => applyScore(s, i, d, cred.label))}
+                onFoul={() => commit((s) => applyFoul(s, i, cred.label))}
+                onTimeout={() => commit((s) => applyTimeout(s, i, cred.label))}
+              />
+            ))}
+          </section>
+
+          {/* 조작 */}
+          {canEdit ? (
+            <section className="card px-3 py-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => commit((s) => (s.timer.running ? pauseTimer(s, cred.label) : startTimer(s, cred.label)))}
+                  disabled={!state.timer.useTimer}
+                  className="tap flex h-[52px] items-center justify-center gap-1.5 rounded-xl text-[14px] font-extrabold disabled:opacity-30"
+                  style={{ background: state.timer.running ? '#fbbf24' : def.accent, color: '#1a0f00' }}
+                >
+                  {state.timer.running ? '❚❚ 일시정지' : '▶ 시작'}
+                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={() => commit((s) => ({ ...s, timer: { ...s.timer, remainingMs: Math.max(0, s.timer.remainingMs - 60000) } }))}
+                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
+                  >
+                    −1분
+                  </button>
+                  <button
+                    onClick={() => commit((s) => adjustTimer(s, 60000, cred.label))}
+                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
+                  >
+                    +1분
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                <button
+                  onClick={() => commit((s) => nextPeriod(s, cred.label))}
+                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold"
+                >
+                  다음 {isSet ? '세트' : '쿼터'}
+                </button>
+                <button
+                  onClick={() => commit((s) => startBreak(s, cred.label))}
+                  className="tap h-11 rounded-xl border border-[var(--line)] bg-white/5 text-[12px] font-bold"
+                >
+                  휴식
+                </button>
+                <button
+                  onClick={() => commit((s) => undoLast(s, cred.label))}
+                  disabled={!state.undo}
+                  className="tap h-11 rounded-xl border border-[#ef4444]/40 bg-[#ef4444]/10 text-[12px] font-bold text-[#fca5a5] disabled:opacity-30"
+                >
+                  ↩ 되돌리기
+                </button>
+              </div>
+              {cred.role === 'control' && def.camera && (
+                <button
+                  onClick={() => setView('camera')}
+                  className="tap mt-2 h-11 w-full rounded-xl border border-[var(--dashed,#334155)] bg-white/[0.03] text-[12px] font-bold text-[var(--muted)]"
+                >
+                  📷 이 폰을 카메라로 쓰기
+                </button>
+              )}
+            </section>
+          ) : (
+            <section className="card flex items-center justify-between px-3.5 py-3">
+              <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+                관전 모드 — 이 폰에서는 점수를 바꿀 수 없습니다.
+              </p>
+              <button
+                onClick={() => void switchRole('control')}
+                className="tap shrink-0 rounded-lg border border-[var(--line)] bg-white/5 px-2.5 py-2 text-[11px] font-bold"
+              >
+                조작 맡기
+              </button>
+            </section>
+          )}
+
+          {cred.role === 'camera' && (
+            <button
+              onClick={() => setView('camera')}
+              className="tap h-12 rounded-xl bg-[#f97316] text-[13px] font-extrabold text-[#1a0f00]"
+            >
+              📷 카메라 자동 감지 화면 열기
+            </button>
+          )}
+        </>
+      )}
+
+      <p className="mt-auto px-1 pt-1 text-center text-[10px] leading-relaxed text-[var(--muted)]">
+        {status === 'live'
+          ? '같은 방 코드로 다른 폰도 입장할 수 있어요 · 화면은 자동으로 켜진 채 유지됩니다'
+          : '연결이 끊겼습니다. 잠시 후 자동으로 다시 시도합니다.'}
+      </p>
+    </main>
+  );
+}
