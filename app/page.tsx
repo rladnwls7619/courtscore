@@ -120,8 +120,8 @@ export default function HomePage() {
                 const sport = sportOf(r.sport);
                 return (
                   <li key={r.code}>
-                    <Link
-                      href={`/room/${r.code}`}
+                    <button
+                      onClick={() => goJoin(r.code)}
                       className="tap card flex w-full items-center gap-3 px-3.5 py-3 text-left"
                     >
                       <span
@@ -137,7 +137,7 @@ export default function HomePage() {
                         </span>
                       </span>
                       <span className="pill shrink-0 px-2 py-1 text-[10px] font-semibold text-[#f97316]">이어하기</span>
-                    </Link>
+                    </button>
                   </li>
                 );
               })}
