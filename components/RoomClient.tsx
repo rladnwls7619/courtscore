@@ -269,6 +269,14 @@ export default function RoomClient({ code }: { code: string }) {
     router.push('/');
   }, [code, router]);
 
+  // 홈(방 현황)으로 나가기 — 입장 정보는 남겨 두어 “최근에 연 방”에서 바로 돌아올 수 있게 한다
+  const goHome = useCallback(async () => {
+    await linkRef.current?.leave();
+    await lobbyRef.current?.leave();
+    setMenu(false);
+    router.push('/');
+  }, [router]);
+
   // ?view=camera 로 열면 카메라 역할일 때 바로 카메라 화면으로
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -329,14 +337,14 @@ export default function RoomClient({ code }: { code: string }) {
       {/* 헤더 */}
       <header className="flex items-center gap-2">
         {/* 홈(방 현황)으로 한 번에 나가기 — 방 정보는 기기에 남아 있어 다시 들어올 수 있다 */}
-        <Link
-          href="/"
+        <button
+          onClick={() => void goHome()}
           aria-label="홈으로 (방 현황)"
           className="tap flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[var(--line)] bg-white/5 px-2 text-[11px] font-extrabold text-[var(--ink)]"
         >
           <span className="text-[13px] leading-none">🏠</span>
           홈
-        </Link>
+        </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="text-[13px]">{def.emoji}</span>
@@ -373,13 +381,13 @@ export default function RoomClient({ code }: { code: string }) {
 
       {menu && (
         <div className="card p-2">
-          <Link
-            href="/"
+          <button
+            onClick={() => void goHome()}
             className="tap flex w-full items-center justify-between rounded-lg bg-[#f97316]/10 px-2 py-2 text-[12px] font-bold text-[#f97316]"
           >
             🏠 홈으로 (방 현황 보기)
             <span className="text-[10px] font-semibold text-[var(--muted)]">방은 그대로</span>
-          </Link>
+          </button>
           <div className="my-1 border-t border-[var(--line)]" />
           <p className="px-1 pb-1 text-[10px] font-semibold text-[var(--muted)]">이 폰의 역할 바꾸기</p>
           {(

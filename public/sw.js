@@ -1,5 +1,5 @@
 /* 코트스코어 서비스 워커 — 앱 껍데기만 캐시하고 데이터(실시간)는 항상 네트워크 */
-const CACHE = 'courtscore-v1';
+const CACHE = 'courtscore-v2';
 const SHELL = ['/', '/create', '/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -23,9 +23,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Next.js 페이지 이동용 RSC 요청은 배포마다 내용이 바뀌므로 캐시하지 않는다
+  // (캐시된 옛 페이로드를 쓰면 화면 이동이 깨진다)
+  if (req.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) return;
+
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/').then((r) => r || Response.error()))
+      fetch(req).catch(() => caches.match(req).then((r) => r || caches.match('/')).then((r) => r || Response.error()))
     );
     return;
   }
