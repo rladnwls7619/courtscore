@@ -221,6 +221,7 @@ export function nextPeriod(state: RoomState, by: string): RoomState {
     ...state,
     period: Math.min(state.period + 1, state.config.periods),
     phase: 'ready',
+    score: state.config.setSport ? ([0, 0] as [number, number]) : state.score,
     timer: makeTimer(state.timer.useTimer, state.timer.durationMs),
   };
   return bump(s, prev, by, `${SPORTS[state.sport].periodLabel(s.period)} 시작`);

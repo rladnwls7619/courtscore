@@ -82,12 +82,14 @@ export default function ScoreCard({
                 파울
               </button>
             )}
-            <button
-              onClick={onTimeout}
-              className="tap flex h-9 flex-1 items-center justify-center rounded-lg border border-[var(--line)] bg-white/5 text-[12px] font-bold text-[var(--muted)]"
-            >
-              T/O
-            </button>
+            {def.hasTimeouts && (
+              <button
+                onClick={onTimeout}
+                className="tap flex h-9 flex-1 items-center justify-center rounded-lg border border-[var(--line)] bg-white/5 text-[12px] font-bold text-[var(--muted)]"
+              >
+                T/O
+              </button>
+            )}
           </div>
         </div>
       )}

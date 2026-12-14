@@ -445,11 +445,17 @@ export default function RoomClient({ code }: { code: string }) {
               <span className="text-[15px] font-extrabold">{periodText(state)}</span>
             </div>
             <div className="flex flex-col items-center">
-              <span
-                className={`score-font text-[38px] leading-none ${state.phase === 'break' ? 'text-[#fbbf24]' : state.phase === 'ended' ? 'text-[#f87171]' : ''}`}
-              >
-                {state.timer.useTimer ? formatClock(remaining) : '—:—'}
-              </span>
+              {state.timer.useTimer ? (
+                <span
+                  className={`score-font text-[38px] leading-none ${state.phase === 'break' ? 'text-[#fbbf24]' : state.phase === 'ended' ? 'text-[#f87171]' : ''}`}
+                >
+                  {formatClock(remaining)}
+                </span>
+              ) : (
+                <span className="rounded-lg border border-[var(--line)] bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-[var(--muted)]">
+                  타이머 없음
+                </span>
+              )}
               <span className="mt-0.5 text-[10px] font-semibold" style={{ color: def.accent }}>
                 {phaseLabel(state)}
               </span>
@@ -493,13 +499,15 @@ export default function RoomClient({ code }: { code: string }) {
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
                     onClick={() => commit((s) => adjustTimer(s, -60000, cred.label))}
-                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
+                    disabled={!state.timer.useTimer}
+                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold disabled:opacity-30"
                   >
                     −1분
                   </button>
                   <button
                     onClick={() => commit((s) => adjustTimer(s, 60000, cred.label))}
-                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
+                    disabled={!state.timer.useTimer}
+                    className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold disabled:opacity-30"
                   >
                     +1분
                   </button>
