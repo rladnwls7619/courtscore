@@ -31,3 +31,6 @@ yarn-error.log*
 
 # vercel
 .vercel
+
+# vercel import용 임시 파일
+.vercel-import.env
