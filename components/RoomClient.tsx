@@ -451,7 +451,7 @@ export default function RoomClient({ code }: { code: string }) {
                 </button>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
-                    onClick={() => commit((s) => ({ ...s, timer: { ...s.timer, remainingMs: Math.max(0, s.timer.remainingMs - 60000) } }))}
+                    onClick={() => commit((s) => adjustTimer(s, -60000, cred.label))}
                     className="tap rounded-xl border border-[var(--line)] bg-white/5 text-[11px] font-bold"
                   >
                     −1분
@@ -494,6 +494,18 @@ export default function RoomClient({ code }: { code: string }) {
                 </button>
               )}
             </section>
+          ) : cred.role === 'camera' ? (
+            <section className="card flex items-center justify-between px-3.5 py-3">
+              <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+                카메라 모드 — 이 폰은 골대를 비춰 자동으로 점수를 올립니다.
+              </p>
+              <button
+                onClick={() => void switchRole('control')}
+                className="tap shrink-0 rounded-lg border border-[var(--line)] bg-white/5 px-2.5 py-2 text-[11px] font-bold"
+              >
+                컨트롤러로
+              </button>
+            </section>
           ) : (
             <section className="card flex items-center justify-between px-3.5 py-3">
               <p className="text-[11px] leading-relaxed text-[var(--muted)]">
@@ -522,7 +534,9 @@ export default function RoomClient({ code }: { code: string }) {
       <p className="mt-auto px-1 pt-1 text-center text-[10px] leading-relaxed text-[var(--muted)]">
         {status === 'live'
           ? '같은 방 코드로 다른 폰도 입장할 수 있어요 · 화면은 자동으로 켜진 채 유지됩니다'
-          : '연결이 끊겼습니다. 잠시 후 자동으로 다시 시도합니다.'}
+          : status === 'connecting'
+            ? '방에 연결하는 중입니다…'
+            : '연결이 끊겼습니다. 잠시 후 자동으로 다시 시도합니다.'}
       </p>
     </main>
   );

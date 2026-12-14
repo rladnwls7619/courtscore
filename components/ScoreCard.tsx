@@ -2,6 +2,7 @@
 
 import type { RoomState } from '@/lib/types';
 import { sportOf } from '@/lib/sports';
+import { accentOf, nameColorOf, withAlpha } from '@/lib/colors';
 
 export default function ScoreCard({
   state,
@@ -21,39 +22,32 @@ export default function ScoreCard({
   flash: boolean;
 }) {
   const t = state.teams[team];
-  const isLight = ['#F8FAFC', '#FACC15', '#FDE68A'].includes(t.color.toUpperCase());
+  const accent = accentOf(t.color);
   const buttons = state.config.scoreButtons;
   const def = sportOf(state.sport);
 
   return (
     <div
       className={`card relative flex flex-col overflow-hidden px-2.5 pb-2.5 pt-2.5 transition ${flash ? 'flash-ring' : ''}`}
-      style={{ borderColor: `${t.color}55` }}
+      style={{ borderColor: withAlpha(t.color, '66') }}
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-        style={{ background: t.color }}
-      />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px]" style={{ background: accent }} />
       <div className="flex items-center gap-1.5 px-0.5">
-        <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25" style={{ background: t.color }} />
-        <span className="truncate text-[12px] font-bold" style={{ color: isLight ? '#e2e8f0' : t.color }}>
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/30" style={{ background: t.color }} />
+        <span className="truncate text-[12px] font-bold" style={{ color: nameColorOf(t.color) }}>
           {t.name}
         </span>
       </div>
 
-      <div className="score-font flex items-baseline justify-center py-1.5 text-[68px] leading-none">
+      <div className="score-font flex items-baseline justify-center py-1.5 text-[64px] leading-none">
         {state.score[team]}
       </div>
 
-      <div className="flex items-center justify-center gap-1 text-[10px] text-[var(--muted)]">
+      <div className="flex flex-wrap items-center justify-center gap-1 text-[10px] text-[var(--muted)]">
         {state.config.setSport ? (
           <span className="pill px-2 py-0.5">세트 {state.sets[team]}</span>
         ) : (
-          <>
-            {state.config.setSport === false && state.config.periods > 1 && (
-              <span className="pill px-2 py-0.5">쿼터 {state.period}</span>
-            )}
-          </>
+          state.config.periods > 1 && <span className="pill px-2 py-0.5">쿼터 {state.period}</span>
         )}
         {def.hasFouls && <span className="pill px-2 py-0.5">파울 {state.fouls[team]}</span>}
         {state.timeouts[team] > 0 && <span className="pill px-2 py-0.5">T/O {state.timeouts[team]}</span>}
@@ -66,8 +60,8 @@ export default function ScoreCard({
               <button
                 key={b}
                 onClick={() => onScore(b)}
-                className="tap flex h-11 flex-1 items-center justify-center rounded-xl text-[16px] font-extrabold"
-                style={{ background: `${t.color}22`, border: `1px solid ${t.color}66`, color: '#fff' }}
+                className="tap flex h-11 flex-1 items-center justify-center rounded-xl text-[16px] font-extrabold text-white"
+                style={{ background: withAlpha(t.color, '26'), border: `1px solid ${withAlpha(t.color, '77')}` }}
               >
                 +{b}
               </button>

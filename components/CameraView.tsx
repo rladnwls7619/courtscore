@@ -206,7 +206,7 @@ export default function CameraView({
         )}
 
         {/* 미니 전광판 */}
-        <div className="absolute inset-x-2 top-2 flex items-center justify-between rounded-xl bg-black/55 px-2.5 py-1.5 backdrop-blur">
+        <div className="absolute inset-x-2 top-2 z-10 flex items-center justify-between rounded-xl bg-black/55 px-2.5 py-1.5 backdrop-blur">
           <span className="text-[11px] font-semibold text-white/80">{state.name}</span>
           <span className="score-font text-[15px] font-extrabold">
             <span style={{ color: state.teams[0].color }}>{state.score[0]}</span>
@@ -215,7 +215,7 @@ export default function CameraView({
           </span>
         </div>
 
-        <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+        <div className="absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-2">
           <button
             onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
             className="tap rounded-xl bg-black/60 px-3 py-2 text-[11px] font-semibold text-white/90 backdrop-blur"
@@ -244,7 +244,7 @@ export default function CameraView({
         </div>
 
         {camError && !demo && (
-          <div className="absolute inset-0 grid place-items-center bg-black/80 p-6 text-center">
+          <div className="absolute inset-x-0 top-14 bottom-16 z-[5] grid place-items-center bg-black/80 p-6 text-center">
             <div>
               <p className="text-[13px] font-semibold text-[#fca5a5]">{camError}</p>
               <p className="mt-2 text-[11px] leading-relaxed text-white/60">
