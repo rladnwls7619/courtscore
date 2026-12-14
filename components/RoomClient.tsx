@@ -58,6 +58,8 @@ export default function RoomClient({ code }: { code: string }) {
   const [menu, setMenu] = useState(false);
   const [view, setView] = useState<'board' | 'camera'>('board');
   const [showHelp, setShowHelp] = useState(false);
+  const [linkGen, setLinkGen] = useState(0);
+  const activeKeyRef = useRef<string | null>(null);
 
   const stateRef = useRef<RoomState | null>(null);
   const linkRef = useRef<RoomLink | null>(null);
@@ -116,6 +118,7 @@ export default function RoomClient({ code }: { code: string }) {
       setBusy(false);
       if (res.ok) {
         saveCredential(c);
+        activeKeyRef.current = `${c.code}|${c.password}`;
         setCred(c);
         if (res.state) applyState(res.state);
         primeAudio();
@@ -128,9 +131,13 @@ export default function RoomClient({ code }: { code: string }) {
     [applyState, code]
   );
 
-  /* ---------- 이미 들어와 있던 방이면 조용히 재연결 ---------- */
+  /* ---------- 방 연결(처음 입장·재연결) ---------- */
   useEffect(() => {
-    if (!hydrated || !cred || linkRef.current) return;
+    if (!hydrated || !cred) return;
+    const key = `${cred.code}|${cred.password}`;
+    if (activeKeyRef.current === key && linkRef.current) return;
+    activeKeyRef.current = key;
+
     const link = new RoomLink(code, {
       onState: applyState,
       onPeers: setPeers,
@@ -138,13 +145,27 @@ export default function RoomClient({ code }: { code: string }) {
       onStatus: setStatus,
     });
     linkRef.current = link;
+    let cancelled = false;
     void link.connect(cred.password, cred.role, cred.label).then((res) => {
-      if (!res.ok && !stateRef.current) {
-        setJoinError(ERR[res.reason] ?? '다시 연결하지 못했습니다.');
-      }
+      if (cancelled) return;
       if (res.ok && res.state) applyState(res.state);
+      if (!res.ok && !stateRef.current) setJoinError(ERR[res.reason] ?? '다시 연결하지 못했습니다.');
     });
-  }, [hydrated, cred, code, applyState]);
+    return () => {
+      cancelled = true;
+      if (linkRef.current === link) linkRef.current = null;
+      activeKeyRef.current = null;
+      void link.leave();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, cred, code, applyState, linkGen]);
+
+  /* ---------- 연결이 끊기면 잠시 뒤 스스로 다시 붙는다 ---------- */
+  useEffect(() => {
+    if (status !== 'offline' || !cred) return;
+    const t = setTimeout(() => setLinkGen((g) => g + 1), 4000);
+    return () => clearTimeout(t);
+  }, [status, cred]);
 
   /* ---------- 로비(최근 방 목록)에 이 방 알리기 ---------- */
   useEffect(() => {
