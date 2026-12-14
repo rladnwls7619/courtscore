@@ -328,6 +328,15 @@ export default function RoomClient({ code }: { code: string }) {
     <main className="safe-x safe-top safe-bottom mx-auto flex min-h-dvh w-full max-w-[520px] flex-col gap-2.5 px-3 pb-4 pt-2">
       {/* 헤더 */}
       <header className="flex items-center gap-2">
+        {/* 홈(방 현황)으로 한 번에 나가기 — 방 정보는 기기에 남아 있어 다시 들어올 수 있다 */}
+        <Link
+          href="/"
+          aria-label="홈으로 (방 현황)"
+          className="tap flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[var(--line)] bg-white/5 px-2 text-[11px] font-extrabold text-[var(--ink)]"
+        >
+          <span className="text-[13px] leading-none">🏠</span>
+          홈
+        </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="text-[13px]">{def.emoji}</span>
@@ -364,6 +373,14 @@ export default function RoomClient({ code }: { code: string }) {
 
       {menu && (
         <div className="card p-2">
+          <Link
+            href="/"
+            className="tap flex w-full items-center justify-between rounded-lg bg-[#f97316]/10 px-2 py-2 text-[12px] font-bold text-[#f97316]"
+          >
+            🏠 홈으로 (방 현황 보기)
+            <span className="text-[10px] font-semibold text-[var(--muted)]">방은 그대로</span>
+          </Link>
+          <div className="my-1 border-t border-[var(--line)]" />
           <p className="px-1 pb-1 text-[10px] font-semibold text-[var(--muted)]">이 폰의 역할 바꾸기</p>
           {(
             [

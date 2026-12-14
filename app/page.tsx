@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LobbyLink, type LobbyEntry, supabaseReady } from '@/lib/net';
 import { sportOf } from '@/lib/sports';
+import { recentRooms } from '@/lib/storage';
+import type { RoomState } from '@/lib/types';
 import InstallTip from '@/components/InstallTip';
 
 export default function HomePage() {
   const router = useRouter();
   const [rooms, setRooms] = useState<LobbyEntry[]>([]);
+  const [recents, setRecents] = useState<RoomState[]>([]);
   const [joined, setJoined] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [code, setCode] = useState('');
@@ -27,6 +30,10 @@ export default function HomePage() {
       clearTimeout(t);
       void lobby.leave();
     };
+  }, []);
+
+  useEffect(() => {
+    setRecents(recentRooms(3));
   }, []);
 
   const goJoin = (c: string) => {
@@ -103,6 +110,41 @@ export default function HomePage() {
         )}
       </section>
 
+      {recents.some((r) => !rooms.some((x) => x.code === r.code)) && (
+        <section className="flex flex-col gap-2">
+          <h2 className="px-1 text-[13px] font-bold text-[var(--muted)]">이 폰에서 최근에 연 방</h2>
+          <ul className="flex flex-col gap-2">
+            {recents
+              .filter((r) => !rooms.some((x) => x.code === r.code))
+              .map((r) => {
+                const sport = sportOf(r.sport);
+                return (
+                  <li key={r.code}>
+                    <Link
+                      href={`/room/${r.code}`}
+                      className="tap card flex w-full items-center gap-3 px-3.5 py-3 text-left"
+                    >
+                      <span
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl"
+                        style={{ background: sport.accentSoft, border: `1px solid ${sport.accent}44` }}
+                      >
+                        {sport.emoji}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-bold">{r.name}</span>
+                        <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
+                          {sport.short} · 방 코드 {r.code} · {r.score[0]} : {r.score[1]}
+                        </span>
+                      </span>
+                      <span className="pill shrink-0 px-2 py-1 text-[10px] font-semibold text-[#f97316]">이어하기</span>
+                    </Link>
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
+      )}
+
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-[13px] font-bold text-[var(--muted)]">
@@ -120,6 +162,8 @@ export default function HomePage() {
               방을 만들면 이 목록에 나타납니다.
               <br />
               전광판 역할의 폰이 켜져 있는 동안 목록에 보여요.
+              <br />
+              점수판에서 🏠 홈을 누르면 그 방은 ‘최근에 연 방’에 남아 있어요.
             </p>
           </div>
         ) : (

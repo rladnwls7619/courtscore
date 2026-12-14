@@ -51,6 +51,25 @@ export function loadSnapshot(code: string): RoomState | null {
   }
 }
 
+/** 이 폰(브라우저)에서 최근에 열었던 방들 — 홈에서 바로 다시 들어갈 수 있게 */
+export function recentRooms(max = 3): RoomState[] {
+  try {
+    const out: RoomState[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('courtscore:state:')) continue;
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const s = JSON.parse(raw) as RoomState;
+      if (s && typeof s.code === 'string' && s.teams?.length === 2) out.push(s);
+    }
+    out.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+    return out.slice(0, max);
+  } catch {
+    return [];
+  }
+}
+
 export function deviceLabel(): string {
   try {
     const ua = navigator.userAgent;
