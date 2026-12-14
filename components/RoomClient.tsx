@@ -633,7 +633,7 @@ export default function RoomClient({ code }: { code: string }) {
 
       <p className="mt-auto px-1 pt-1 text-center text-[10px] leading-relaxed text-[var(--muted)]">
         {status === 'live'
-          ? '같은 방 코드로 다른 폰도 입장할 수 있어요 · 화면은 자동으로 켜진 채 유지됩니다'
+          ? '같은 코드로 다른 폰도 입장 · 화면은 계속 켜져 있어요'
           : status === 'connecting'
             ? '방에 연결하는 중입니다…'
             : '연결이 끊겼습니다. 잠시 후 자동으로 다시 시도합니다.'}
