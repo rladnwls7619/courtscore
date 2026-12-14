@@ -87,7 +87,7 @@ export class MotionDetector {
         if (d > PIXEL_DIFF * 3) changed += 1;
       }
       const ratio = changed / total;
-      const trigger = 0.05 + (1 - Math.min(1, Math.max(0.1, this.config.sensitivity))) * 0.3;
+      const trigger = 0.02 + (1 - Math.min(1, Math.max(0.1, this.config.sensitivity))) * 0.22;
       if (ratio > trigger) this.hot += 1;
       else this.hot = 0;
 
@@ -128,16 +128,16 @@ export class DemoScene {
       c.strokeStyle = '#F97316';
       c.lineWidth = 10;
       c.beginPath();
-      c.ellipse(320, 220, 90, 26, 0, 0, Math.PI * 2);
+      c.ellipse(320, 215, 120, 30, 0, 0, Math.PI * 2);
       c.stroke();
       // 공: 2.5초마다 림을 통과
       const cycle = t % 3;
       if (cycle < 1.2) {
         const p = cycle / 1.2;
-        const y = 60 + p * 260;
+        const y = 40 + p * 300;
         c.fillStyle = '#FBBF24';
         c.beginPath();
-        c.arc(320 + Math.sin(p * 6) * 4, y, 26, 0, Math.PI * 2);
+        c.arc(320 + Math.sin(p * 6) * 4, y, 46, 0, Math.PI * 2);
         c.fill();
       }
       // 노이즈(조명 깜빡임)
