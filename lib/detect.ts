@@ -164,13 +164,22 @@ export class DemoScene {
         const y = 260 + p * 300;
         c.fillStyle = '#FBBF24';
         c.beginPath();
-        c.arc(300 + Math.sin(p * 7) * 6, y, 46, 0, Math.PI * 2);
+        c.arc(300 + Math.sin(p * 7) * 6, y, 52, 0, Math.PI * 2);
         c.fill();
         c.strokeStyle = 'rgba(120,53,15,0.9)';
         c.lineWidth = 3;
         c.beginPath();
-        c.arc(300 + Math.sin(p * 7) * 6, y, 46, 0, Math.PI * 2);
+        c.arc(300 + Math.sin(p * 7) * 6, y, 52, 0, Math.PI * 2);
         c.stroke();
+      }
+      // 림을 지나는 순간의 밝은 스치는 빛 — 데모 감지가 확실히 걸리게 하는 신호
+      if (cycle > 0.42 && cycle < 0.64) {
+        const k = (cycle - 0.42) / 0.22; // 0→1
+        const alpha = 0.6 * Math.sin(k * Math.PI);
+        c.fillStyle = `rgba(255,238,196,${alpha.toFixed(3)})`;
+        c.beginPath();
+        c.ellipse(300, 400, 150 + k * 40, 62 + k * 26, 0, 0, Math.PI * 2);
+        c.fill();
       }
       // 조명 깜빡임(약한 노이즈)
       c.fillStyle = `rgba(255,255,255,${0.008 + 0.008 * Math.sin(t * 7)})`;
