@@ -39,7 +39,7 @@ export default function ScoreCard({
         </span>
       </div>
 
-      <div className="score-font flex flex-1 items-center justify-center py-1.5 text-[64px] leading-none">
+      <div className="score-font flex flex-1 items-center justify-center py-1.5 text-[clamp(56px,21vw,110px)] leading-none">
         {state.score[team]}
       </div>
 
