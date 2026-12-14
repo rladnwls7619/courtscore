@@ -268,6 +268,14 @@ export default function RoomClient({ code }: { code: string }) {
     router.push('/');
   }, [code, router]);
 
+  // ?view=camera 로 열면 카메라 역할일 때 바로 카메라 화면으로
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!cred) return;
+    const v = new URLSearchParams(window.location.search).get('view');
+    if (v === 'camera' && cred.role === 'camera') setView('camera');
+  }, [cred]);
+
   const remaining = state ? remainingOf(state, now) : 0;
   const sport = state ? sportOf(state.sport) : null;
   const canEdit = cred?.role === 'control';
