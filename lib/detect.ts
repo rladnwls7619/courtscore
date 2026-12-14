@@ -86,6 +86,8 @@ export class MotionDetector {
   }
 
   private step(src: CanvasImageSource, t: number) {
+    const dbg = globalThis as unknown as { __csDetect?: Record<string, unknown> };
+    dbg.__csDetect = { frames: ((dbg.__csDetect?.frames as number) ?? 0) + 1 };
     const ctx = this.ctx;
     if (!ctx) return;
     try {
@@ -112,6 +114,7 @@ export class MotionDetector {
       }
       const ratio = changed / total;
       const trigger = 0.02 + (1 - Math.min(1, Math.max(0.1, this.config.sensitivity))) * 0.22;
+      dbg.__csDetect = { ...(dbg.__csDetect ?? {}), ratio: +ratio.toFixed(3), trigger: +trigger.toFixed(3), hot: this.hot, roi: this.config.roi, aspect: +this.config.aspect.toFixed(2) };
       if (ratio > trigger) this.hot += 1;
       else this.hot = 0;
 
