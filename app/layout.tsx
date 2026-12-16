@@ -1,8 +1,10 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import SWRegister from '@/components/SWRegister';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://courtscore-live.vercel.app'),
   title: '코트스코어 — 여러 폰으로 하나 되는 전광판',
   description:
     '농구·풋살·배드민턴·배구까지. 방 코드와 비밀번호로 여러 대의 폰을 연결해 점수와 타이머를 실시간으로 함께 보는 스포츠 전광판.',
@@ -43,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <SWRegister />
+        <Analytics />
       </body>
     </html>
   );
