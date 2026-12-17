@@ -66,7 +66,7 @@ export default function HomePage() {
           바로 점수판이 됩니다
         </h1>
         <p className="mt-2 text-[13px] leading-relaxed text-[var(--muted)]">
-          방 코드와 비밀번호로 연결하면 점수·타이머·쿼터가 모든 폰에 실시간으로 맞춰집니다.
+          방 코드로 연결하면 점수·타이머·쿼터가 모든 폰에 실시간으로 맞춰집니다.
           농구는 카메라로 골대를 보고 자동으로 2점을 올려 줍니다.
         </p>
 
@@ -87,7 +87,7 @@ export default function HomePage() {
 
         {joinOpen && (
           <div className="mt-3 rounded-2xl border border-[var(--line)] bg-black/25 p-3">
-            <label className="text-[11px] font-semibold text-[var(--muted)]">방 코드 4자리</label>
+            <label className="text-[11px] font-semibold text-[var(--muted)]">방 코드</label>
             <div className="mt-1.5 flex gap-2">
               <input
                 value={code}
@@ -203,7 +203,7 @@ export default function HomePage() {
         <h2 className="text-[13px] font-bold">이렇게 써요</h2>
         <ol className="mt-3 flex flex-col gap-3">
           {[
-            ['방 만들기', '종목·방 이름·비밀번호 4자리만 정하면 끝'],
+            ['방 만들기', '종목만 고르면 바로 시작, 비밀번호는 선택'],
             ['폰마다 역할 고르기', '전광판/컨트롤러 · 카메라 감지 · 벤치/관전'],
             ['같이 보기', '점수·타이머·쿼터가 모든 폰에 실시간 반영'],
           ].map(([t, d], i) => (
