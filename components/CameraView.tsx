@@ -192,10 +192,6 @@ export default function CameraView({
   const demo = mode === 'demo';
   const live = mode === 'on';
 
-  useEffect(() => {
-    setRoi((r) => ({ ...r, w: size, h: size * 0.75 }));
-  }, [size]);
-
   const stopStream = useCallback(() => {
     const s = streamRef.current;
     streamRef.current = null;
@@ -352,6 +348,30 @@ export default function CameraView({
     window.addEventListener('pointerup', up);
   }, []);
 
+  const startResize = useCallback((e: React.PointerEvent) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = wrap.getBoundingClientRect();
+    const move = (ev: PointerEvent) => {
+      const nx = (ev.clientX - rect.left) / rect.width;
+      const ny = (ev.clientY - rect.top) / rect.height;
+      setRoi((r) => {
+        const w = Math.min(0.9, Math.max(0.12, nx - r.x));
+        const h = Math.min(0.9, Math.max(0.1, ny - r.y));
+        setSize(w);
+        return { ...r, w: Math.min(w, 1 - r.x), h: Math.min(h, 1 - r.y) };
+      });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }, []);
+
   const toggleDetect = useCallback(async () => {
     primeAudio();
     if (detectOn) {
@@ -415,7 +435,14 @@ export default function CameraView({
             }}
           >
             <span className="absolute -top-6 left-0 whitespace-nowrap rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white/90">
-              골대 림을 여기에 · 끌어서 이동
+              골대 림을 여기에 · 끌어서 이동 · 모서리로 크기 조절
+            </span>
+            <span
+              onPointerDown={startResize}
+              className="absolute -bottom-3 -right-3 grid h-9 w-9 touch-none place-items-center rounded-full border-2 border-[#f97316] bg-black/70 text-[13px] text-white"
+              aria-label="감지 영역 크기 조절"
+            >
+              ⤡
             </span>
             <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-semibold text-white/60">
               감지 영역
@@ -598,7 +625,7 @@ export default function CameraView({
             max={0.8}
             step={0.05}
             value={size}
-            onChange={(e) => setSize(Number(e.target.value))}
+            onChange={(e) => { const v=Number(e.target.value); setSize(v); setRoi((r)=>({ ...r, w: Math.min(v,1-r.x), h: Math.min(v*0.75,1-r.y) })); }}
             className="mt-1 w-full accent-[#f97316]"
           />
         </label>
