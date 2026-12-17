@@ -33,7 +33,7 @@ export default function JoinGate({
         </a>
         <div>
           <h1 className="text-[17px] font-extrabold tracking-tight">방 참여</h1>
-          <p className="text-[11px] text-[var(--muted)]">비밀번호를 입력해 입장하세요</p>
+          <p className="text-[11px] text-[var(--muted)]">비밀번호가 있는 방이면 입력해 주세요</p>
         </div>
       </div>
 
@@ -42,12 +42,12 @@ export default function JoinGate({
           <span className="text-[12px] font-semibold text-[var(--muted)]">방 코드</span>
           <span className="score-font pill px-3 py-1 text-[18px] tracking-[0.3em]">{code}</span>
         </div>
-        <label className="mt-4 block text-[11px] font-semibold text-[var(--muted)]">비밀번호 4자리</label>
+        <label className="mt-4 block text-[11px] font-semibold text-[var(--muted)]">비밀번호 (없는 방은 비워 두세요)</label>
         <input
           value={password}
           onChange={(e) => setPassword(e.target.value.replace(/\D/g, '').slice(0, 4))}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && password.length === 4) onSubmit(password, role, label);
+            if (e.key === 'Enter' && (password.length===0 || password.length===4)) onSubmit(password, role, label);
           }}
           inputMode="numeric"
           type="tel"
@@ -103,7 +103,7 @@ export default function JoinGate({
 
       <button
         onClick={() => onSubmit(password, role, label)}
-        disabled={password.length !== 4 || busy}
+        disabled={(password.length!==0 && password.length!==4) || busy}
         className="tap flex h-[56px] w-full items-center justify-center rounded-2xl bg-[#f97316] text-[16px] font-extrabold text-[#1a0f00] disabled:opacity-35"
       >
         {busy ? '입장하는 중…' : '입장하기'}
