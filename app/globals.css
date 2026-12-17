@@ -96,6 +96,68 @@ body {
   animation: scorePop 0.45s ease-out;
 }
 
+/* 읽는 화면(소개·약관·방침·문의) 본문 */
+.legal h2 {
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.legal h2:first-child {
+  margin-top: 0;
+}
+.legal p {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.legal ul {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.legal li {
+  position: relative;
+  padding-left: 11px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.legal li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.75);
+}
+.legal strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.legal a {
+  color: #fdba74;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 접히는 안내(FAQ) */
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq[open] summary .faq-chevron {
+  transform: rotate(180deg);
+}
+
 @keyframes flashRing {
   0% { opacity: 0.9; transform: scale(0.9); }
   100% { opacity: 0; transform: scale(1.6); }
