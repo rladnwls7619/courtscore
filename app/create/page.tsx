@@ -19,7 +19,7 @@ export default function CreatePage() {
   const router = useRouter();
   const [sport, setSport] = useState<SportKey>('basketball');
   const [name, setName] = useState('');
-  const [code, setCode] = useState(() => randomCode(4));
+  const [code, setCode] = useState(() => randomCode(6));
   const [manualCode, setManualCode] = useState(false);
   const [password, setPassword] = useState('');
   const [teams, setTeams] = useState<[typeof DEFAULT_TEAMS[0], typeof DEFAULT_TEAMS[1]]>([
@@ -48,8 +48,8 @@ export default function CreatePage() {
   };
 
   const valid = useMemo(
-    () => /^[A-Z0-9]{4,8}$/.test(code) && /^\d{4}$/.test(password),
-    [code, password]
+    () => /^[A-Z0-9]{4,8}$/.test(code) && (password.length===0 || /^\d{4}$/.test(password)) && teams[0].color!==teams[1].color,
+    [code, password, teams]
   );
 
   const create = () => {
@@ -128,7 +128,7 @@ export default function CreatePage() {
             {code || '····'}
           </div>
           <button
-            onClick={() => setCode(randomCode(4))}
+            onClick={() => setCode(randomCode(6))}
             className="tap h-12 rounded-xl border border-[var(--line)] bg-white/5 px-3 text-[12px] font-semibold"
           >
             🎲 새 코드
@@ -150,7 +150,7 @@ export default function CreatePage() {
         )}
         <div className="mt-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-[12px] font-bold text-[var(--muted)]">입장 비밀번호 (4자리)</h3>
+            <h3 className="text-[12px] font-bold text-[var(--muted)]">입장 비밀번호 (선택, 4자리)</h3>
             <span className="text-[11px] text-[var(--muted)]">{password.length}/4</span>
           </div>
           <input
@@ -162,7 +162,7 @@ export default function CreatePage() {
             className="score-font mt-1.5 h-14 w-full rounded-xl border border-[var(--line)] bg-[#0b1424] px-3.5 text-center text-[26px] tracking-[0.5em] outline-none focus:border-[#f97316]"
           />
           <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--muted)]">
-            함께 경기하는 사람에게만 알려 주세요. 코드를 알아도 비밀번호가 틀리면 입장이 거부됩니다.
+            비워 두면 코드만으로 입장할 수 있어요. 비밀번호를 정하면 함께 경기하는 사람에게만 알려 주세요.
           </p>
         </div>
       </section>
@@ -332,7 +332,7 @@ export default function CreatePage() {
           </button>
           {!valid && (
             <p className="mt-1.5 text-center text-[11px] text-[var(--muted)]">
-              방 코드(4자 이상)와 비밀번호 4자리를 채워 주세요
+              방 코드를 확인해 주세요. 비밀번호는 비우거나 4자리로 입력해 주세요. 두 팀 색상은 다르게 골라 주세요.
             </p>
           )}
         </div>
